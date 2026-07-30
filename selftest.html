@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>@kinetone/camera 自己診断</title>
+<!--
+  カメラ選択の要件を、実機のカメラなしで確かめるページ。
+
+  実カメラだと「iPhone の連携カメラがある Mac」「USB を抜いた瞬間」といった状況を
+  再現できないので、navigator.mediaDevices を差し替えて確かめる。
+  ブラウザで開くか、ヘッドレスでスクリーンショットを撮って確認する。
+
+    python3 -m http.server 8080  →  http://localhost:8080/selftest.html
+-->
+<style>
+  body{margin:0;padding:20px 20px 120px;background:#0d1726;color:#dbe6f2;
+       font:14px/1.7 ui-monospace,SFMono-Regular,Menlo,monospace;}
+  h1{font-size:16px;margin:0 0 12px;}
+  .case{margin:0 0 4px;}
+  .ok::before{content:'✓ ';color:#35d6a4;}
+  .ng::before{content:'✗ ';color:#ff6b6b;}
+  .ng{color:#ff6b6b;}
+  #summary{margin:16px 0;padding:10px 14px;border-radius:10px;font-weight:700;}
+  .pass{background:rgba(53,214,164,.16);border:2px solid #35d6a4;}
+  .fail{background:rgba(255,107,107,.16);border:2px solid #ff6b6b;}
+</style>
+</head>
+<body>
+<h1>@kinetone/camera 自己診断（mediaDevices をスタブして確認）</h1>
+<div id="summary">実行中…</div>
+<div id="out"></div>
+
+<script type="module">
+import { createCameraManager, mountCameraSettings, DEFAULT_VIDEO } from './index.js'
+
+const out = document.getElementById('out')
+window.addEventListener('error', (e) => {
+  document.getElementById('summary').className = 'fail'
+  document.getElementById('summary').textContent = `例外で中断: ${e.message}`
+})
+window.addEventListener('unhandledrejection', (e) => {
+  document.getElementById('summary').className = 'fail'
+  document.getElementById('summary').textContent = `未処理の失敗で中断: ${e.reason}`
+})
+let pass = 0
+let fail = 0
+const check = (label, ok, extra = '') => {
+  const div = document.createElement('div')
+  div.className = `case ${ok ? 'ok' : 'ng'}`
+  div.textContent = label + (extra ? `  … ${extra}` : '')
+  out.appendChild(div)
+  ok ? pass++ : fail++
+}
+
+/** 偽のカメラ環境。実機では作れない状況（連携カメラ・抜き差し・失敗）を再現する。 */
+function stubMediaDevices({ devices, failWith = null }) {
+  const calls = { getUserMedia: [], enumerateDevices: 0, stopped: [] }
+  let listeners = []
+  const makeTrack = (deviceId, label) => ({
+    kind: 'video',
+    label,
+    getSettings: () => ({ deviceId, width: 1280, height: 720, frameRate: 30 }),
+    stop() {
+      calls.stopped.push(deviceId)
+    },
+  })
+  const target = {
+    calls,
+    devices,
+    fire() {
+      for (const l of listeners) l()
+    },
+  }
+  // navigator.mediaDevices は読み取り専用の getter なので、代入ではなく定義で差し替える
+  Object.defineProperty(navigator, 'mediaDevices', {
+    configurable: true,
+    writable: true,
+    value: {
+      async getUserMedia(constraints) {
+        calls.getUserMedia.push(constraints)
+        if (failWith) throw Object.assign(new Error(failWith), { name: failWith })
+        const wanted = constraints?.video?.deviceId?.exact ?? target.devices[0]?.deviceId
+        const device = target.devices.find((d) => d.deviceId === wanted) ?? target.devices[0]
+        if (!device) throw Object.assign(new Error('NotFoundError'), { name: 'NotFoundError' })
+        const track = makeTrack(device.deviceId, device.label)
+        // <video>.srcObject に入れるので本物の MediaStream を使い、track だけ差し替える
+        const stream = new MediaStream()
+        Object.defineProperty(stream, 'getTracks', { value: () => [track] })
+        Object.defineProperty(stream, 'getVideoTracks', { value: () => [track] })
+        return stream
+      },
+      async enumerateDevices() {
+        calls.enumerateDevices++
+        return target.devices
+      },
+      addEventListener(type, fn) {
+        if (type === 'devicechange') listeners.push(fn)
+      },
+      removeEventListener(type, fn) {
+        listeners = listeners.filter((l) => l !== fn)
+      },
+    },
+  })
+  return target
+}
+
+const cam = (deviceId, label) => ({ deviceId, label, kind: 'videoinput', groupId: '' })
+const USB = cam('usb-1', 'USB Live camera (0c45:6366)')
+const IPHONE = cam('ip-1', "akiko's iPhone カメラ")
+const FACETIME = cam('ft-1', 'FaceTime HD Camera')
+const KEY = 'selftest.camera'
+
+// --- 1. 権限を取ってから列挙する / 内蔵・連携カメラを避ける ------------------
+{
+  localStorage.removeItem(KEY)
+  const env = stubMediaDevices({ devices: [FACETIME, IPHONE, USB] })
+  const manager = createCameraManager({ storageKey: KEY })
+  await manager.start()
+
+  const first = env.calls.getUserMedia[0]
+  check('列挙の前に getUserMedia を呼んで権限を取る', first && first.video === true, JSON.stringify(first))
+  check('videoinput だけを一覧にする', manager.devices.length === 3)
+  check('内蔵・iPhone を避けて外付けを選ぶ', manager.deviceId === 'usb-1', `選択=${manager.label}`)
+
+  const real = env.calls.getUserMedia[1]
+  check('deviceId は exact で指定する', real?.video?.deviceId?.exact === 'usb-1', JSON.stringify(real?.video?.deviceId))
+  check(
+    '解像度・フレームレートは ideal のみ（exact を使わない）',
+    real?.video?.width?.ideal === DEFAULT_VIDEO.width &&
+      real?.video?.height?.ideal === DEFAULT_VIDEO.height &&
+      real?.video?.frameRate?.ideal === DEFAULT_VIDEO.frameRate &&
+      !('exact' in (real?.video?.width ?? {})),
+    `${real?.video?.width?.ideal}x${real?.video?.height?.ideal}@${real?.video?.frameRate?.ideal}`,
+  )
+  check(
+    '選んだカメラを localStorage に deviceId と label で保存する',
+    JSON.parse(localStorage.getItem(KEY) || '{}').label === USB.label,
+    localStorage.getItem(KEY),
+  )
+
+  // --- 2. 切り替えでは古い track を止めてから取り直す ---
+  env.calls.stopped.length = 0
+  const beforeCount = env.calls.getUserMedia.length
+  await manager.start('ft-1')
+  check(
+    '切り替え時は古い track を stop() してから新しく取る',
+    env.calls.stopped.includes('usb-1') && env.calls.getUserMedia.length === beforeCount + 1,
+    `stopped=${env.calls.stopped.join(',')}`,
+  )
+  check('切り替え後の保存が更新される', JSON.parse(localStorage.getItem(KEY)).deviceId === 'ft-1')
+  manager.destroy()
+}
+
+// --- 3. 保存した deviceId が変わっていても label で選び直す -------------------
+{
+  localStorage.setItem(KEY, JSON.stringify({ deviceId: 'usb-OLD', label: USB.label }))
+  const moved = cam('usb-NEW', USB.label)
+  const env = stubMediaDevices({ devices: [FACETIME, moved] })
+  const manager = createCameraManager({ storageKey: KEY })
+  await manager.start()
+  check('deviceId が変わっても label で同じカメラを選ぶ', manager.deviceId === 'usb-NEW', manager.label)
+  manager.destroy()
+  void env
+}
+
+// --- 4. 使用中のカメラが抜かれたら選び直して再接続 ---------------------------
+{
+  localStorage.removeItem(KEY)
+  const env = stubMediaDevices({ devices: [FACETIME, USB] })
+  const manager = createCameraManager({ storageKey: KEY })
+  await manager.start()
+  check('抜ける前は外付けを使っている', manager.deviceId === 'usb-1')
+  env.devices = [FACETIME] // USB を抜いた
+  env.fire() // devicechange
+  await new Promise((r) => setTimeout(r, 50))
+  check('抜かれたら残ったカメラへ自動で繋ぎ直す', manager.deviceId === 'ft-1', `選択=${manager.label}`)
+  manager.destroy()
+}
+
+// --- 5. 失敗の理由が日本語で出る ---------------------------------------------
+for (const [name, must] of [
+  ['NotReadableError', '電力'],
+  ['NotAllowedError', '許可'],
+  ['OverconstrainedError', '別のカメラ'],
+  ['NotFoundError', '接続'],
+]) {
+  const env = stubMediaDevices({ devices: [USB], failWith: name })
+  const manager = createCameraManager({ storageKey: KEY })
+  await manager.start().catch(() => undefined)
+  check(
+    `${name} の案内に「${must}」が入る`,
+    manager.state === 'error' && manager.errorMessage.includes(must),
+    manager.errorMessage.slice(0, 40) + '…',
+  )
+  manager.destroy()
+  void env
+}
+
+// --- 6. 設定パネル：歯車の中に隠れていて、一覧と現在の選択を出す --------------
+{
+  localStorage.removeItem(KEY)
+  const env = stubMediaDevices({ devices: [FACETIME, IPHONE, USB] })
+  const manager = createCameraManager({ storageKey: KEY })
+  await manager.start()
+  const panel = mountCameraSettings(manager)
+
+  const gear = document.querySelector('.kc-gear')
+  const backdrop = document.querySelector('.kc-backdrop')
+  check('歯車ボタンが置かれる', !!gear)
+  check('選択UIは既定で隠れている（誤操作防止）', backdrop?.hidden === true)
+
+  await panel.open()
+  check('歯車を開くとパネルが出る', backdrop?.hidden === false)
+  const items = [...document.querySelectorAll('.kc-item')]
+  check('カメラの一覧が名前で並ぶ', items.length === 3, items.map((b) => b.textContent.trim()).join(' | '))
+  check(
+    'いま使っているカメラに印が付く',
+    items.find((b) => b.getAttribute('aria-pressed') === 'true')?.textContent.includes('USB'),
+  )
+  check('プレビュー用の映像枠がある', !!document.querySelector('.kc-preview'))
+
+  // 一覧から選び直すと本体が切り替わる
+  const target = items.find((b) => b.textContent.includes('FaceTime'))
+  target.click()
+  await new Promise((r) => setTimeout(r, 50))
+  check('一覧から選ぶと使用カメラが切り替わる', manager.deviceId === 'ft-1', `選択=${manager.label}`)
+
+  panel.close()
+  check('閉じるとまた隠れる', backdrop.hidden === true)
+  panel.destroy()
+  manager.destroy()
+  void env
+}
+
+const summary = document.getElementById('summary')
+summary.className = fail === 0 ? 'pass' : 'fail'
+summary.textContent = fail === 0 ? `すべて通りました（${pass} 件）` : `${fail} 件 失敗 / ${pass} 件 成功`
+</script>
+</body>
+</html>
