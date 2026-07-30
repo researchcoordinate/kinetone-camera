@@ -24,6 +24,15 @@ const AVOID_LABEL = /iPhone|FaceTime|Continuity/i
  */
 export const DEFAULT_VIDEO = Object.freeze({ width: 1280, height: 720, frameRate: 30 })
 
+/**
+ * 選んだカメラを覚えておく場所。**全アプリで共通**。
+ *
+ * 施設や展示で使うカメラは 1 台なので、アプリごとに選ばせる意味がない。
+ * 統合サイトは全アプリが同じ origin なので localStorage を共有できる。
+ * ホーム画面で 1 回選べば、どのゲームでもそのカメラで開く。
+ */
+export const CAMERA_STORAGE_KEY = 'kinetone.camera.v1'
+
 /** 失敗の理由を、現場の人が次の行動を取れる日本語にする。 */
 export function cameraErrorMessage(error) {
   switch (error && error.name) {
@@ -90,12 +99,12 @@ const writeSaved = (storageKey, selection) => {
  * カメラを 1 つ持ち、選び直しと再接続を面倒みる。
  *
  * @param {object} options
- * @param {string} [options.storageKey] 選んだカメラを覚えておく localStorage のキー
+ * @param {string} [options.storageKey] 選んだカメラを覚えておく localStorage のキー（既定は全アプリ共通）
  * @param {{width?:number,height?:number,frameRate?:number}} [options.video] 要求する画質
  * @param {(state:object)=>void} [options.onChange] 状態が変わったとき（映像の差し替えに使う）
  */
 export function createCameraManager(options = {}) {
-  const { storageKey, video: videoWanted = DEFAULT_VIDEO, onChange } = options
+  const { storageKey = CAMERA_STORAGE_KEY, video: videoWanted = DEFAULT_VIDEO, onChange } = options
   const listeners = new Set()
   if (onChange) listeners.add(onChange)
 

@@ -1,6 +1,12 @@
 /** 既定の画質。USB 2.0 バスパワーのカメラで開ける範囲に収めてある。 */
 export declare const DEFAULT_VIDEO: Readonly<{ width: number; height: number; frameRate: number }>
 
+/**
+ * 選んだカメラを覚えておく場所。全アプリで共通。
+ * ホーム画面で 1 回選べば、どのゲームでもそのカメラで開く。
+ */
+export declare const CAMERA_STORAGE_KEY: string
+
 /** 失敗の理由を、現場の人が次の行動を取れる日本語にする。 */
 export declare function cameraErrorMessage(error: unknown): string
 
@@ -46,7 +52,7 @@ export interface CameraManager extends CameraSnapshot {
 }
 
 export interface CameraManagerOptions {
-  /** 選んだカメラを覚えておく localStorage のキー。アプリごとに分ける。 */
+  /** 選んだカメラを覚えておく localStorage のキー。既定は全アプリ共通の CAMERA_STORAGE_KEY。 */
   storageKey?: string
   /** 要求する画質。exact ではなく ideal で渡される。 */
   video?: { width?: number; height?: number; frameRate?: number }
@@ -58,6 +64,8 @@ export declare function createCameraManager(options?: CameraManagerOptions): Cam
 export interface CameraSettingsOptions {
   position?: 'bottom-right' | 'bottom-left' | 'top-right' | 'top-left'
   container?: HTMLElement
+  /** 閉じたときにカメラを止める。映像の使い手がいない画面（ホーム）で使う。 */
+  stopOnClose?: boolean
 }
 
 export interface CameraSettings {

@@ -68,9 +68,12 @@ function ensureStyle() {
  * @param {object} [options]
  * @param {'bottom-right'|'bottom-left'|'top-right'|'top-left'} [options.position]
  * @param {HTMLElement} [options.container]
+ * @param {boolean} [options.stopOnClose]
+ *   閉じたときにカメラを止める。ホーム画面のように映像の使い手がいない画面で使う
+ *   （止めないとカメラのランプが点いたままになる）。
  */
 export function mountCameraSettings(manager, options = {}) {
-  const { position = 'bottom-right', container = document.body } = options
+  const { position = 'bottom-right', container = document.body, stopOnClose = false } = options
   ensureStyle()
 
   const gear = document.createElement('button')
@@ -170,6 +173,7 @@ export function mountCameraSettings(manager, options = {}) {
     backdrop.hidden = true
     gear.setAttribute('aria-expanded', 'false')
     preview.srcObject = null
+    if (stopOnClose) manager.stop()
     gear.focus()
   }
 

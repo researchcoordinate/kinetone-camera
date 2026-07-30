@@ -16,10 +16,8 @@
 ```js
 import { createCameraManager, mountCameraSettings } from '@kinetone/camera'
 
-const manager = createCameraManager({
-  storageKey: 'kinetone.<アプリ名>.camera.v1',  // 選んだカメラを覚える場所
-  video: { width: 1280, height: 720, frameRate: 30 },
-})
+// storageKey は既定で全アプリ共通（kinetone.camera.v1）
+const manager = createCameraManager({ video: { width: 1280, height: 720, frameRate: 30 } })
 
 // 選び直しの歯車ボタン（小さく隅に置かれる）
 mountCameraSettings(manager)
@@ -62,6 +60,13 @@ React のアプリは `useVideoSource`（chair-stand-test / block）が包んで
 
 **選択UIは歯車の中に隠します。** 展示会では来場者が画面に触るため、常時表示だと
 誤操作でカメラが切り替わってしまいます。
+
+**選択は全アプリで共通**（`CAMERA_STORAGE_KEY = 'kinetone.camera.v1'`）。施設や展示で
+使うカメラは 1 台なので、アプリごとに選ばせる意味がありません。統合サイトは全アプリが
+同じ origin なので localStorage を共有でき、**ホーム画面で 1 回選べばどのゲームでも
+そのカメラで開きます**。ホームのように映像の使い手がいない画面では
+`mountCameraSettings(manager, { stopOnClose: true })` にして、閉じたらカメラを止めます
+（止めないとカメラのランプが点いたままになります）。
 
 ## MediaPipe を使うアプリでの注意
 
