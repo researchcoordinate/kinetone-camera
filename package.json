@@ -1,7 +1,7 @@
 {
   "name": "@kinetone/camera",
   "version": "0.1.0",
-  "private": true,
+  "private": false,
   "type": "module",
   "description": "カメラの選択・再接続と設定パネル（全アプリ共通・依存なし）",
   "exports": {
@@ -10,5 +10,13 @@
       "default": "./index.js"
     }
   },
-  "files": ["*.js", "*.d.ts"]
+  "files": [
+    "*.js",
+    "*.d.ts"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/researchcoordinate/kinetone-camera.git"
+  },
+  "license": "UNLICENSED"
 }
