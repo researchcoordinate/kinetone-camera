@@ -39,6 +39,10 @@ export interface CameraSnapshot {
 }
 
 export interface CameraManager extends CameraSnapshot {
+  /** localStorage に保存されている選択（まだ開いていなくても分かる）。 */
+  readonly saved: CameraSelection | null
+  /** どの localStorage キーを見ているか。 */
+  readonly storageKey: string
   /** 権限を取ってから列挙する（権限前は label が空になるため）。 */
   listDevices(): Promise<MediaDeviceInfo[]>
   /** 省略すると、保存した選択と優先順から決める。 */

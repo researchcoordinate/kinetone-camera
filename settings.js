@@ -38,6 +38,8 @@ const CSS = `
   display:flex;flex-direction:column;gap:14px;}
 .kc-title{margin:0;font-size:1.25rem;font-weight:800;}
 .kc-note{margin:0;font-size:.9rem;line-height:1.6;color:#b9c9dc;}
+.kc-status{margin:0;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.06);
+  font-size:.85rem;line-height:1.6;color:#dbe6f2;white-space:pre-line;}
 .kc-preview{width:100%;aspect-ratio:16/9;background:#04060f;border-radius:12px;object-fit:cover;display:block;}
 .kc-list{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none;}
 .kc-item{display:block;width:100%;text-align:left;min-height:56px;padding:10px 14px;
@@ -90,6 +92,7 @@ export function mountCameraSettings(manager, options = {}) {
     <div class="kc-panel" role="dialog" aria-modal="true" aria-label="カメラの設定" tabindex="-1">
       <h2 class="kc-title">カメラの設定</h2>
       <p class="kc-note">使うカメラを選んでください。選ぶと下のプレビューが切り替わります。次回も同じカメラで開きます。</p>
+      <p class="kc-status"></p>
       <video class="kc-preview" autoplay muted playsinline></video>
       <ul class="kc-list"></ul>
       <p class="kc-error" hidden></p>
@@ -101,6 +104,21 @@ export function mountCameraSettings(manager, options = {}) {
   const list = backdrop.querySelector('.kc-list')
   const errorEl = backdrop.querySelector('.kc-error')
   const closeBtn = backdrop.querySelector('.kc-close')
+  const statusEl = backdrop.querySelector('.kc-status')
+
+  /**
+   * いま使っているカメラと、保存されている選択を出す。
+   * この 2 つが食い違っていると「選んだのに使われない」ように見えるので、
+   * 現場で切り分けられるように必ず見せる。
+   */
+  const renderStatus = () => {
+    const saved = manager.saved
+    const lines = [
+      manager.label ? `いま使用中: ${manager.label}` : 'いまカメラは開いていません',
+      saved && saved.label ? `保存済み（次もこれで開きます）: ${saved.label}` : '保存された選択はありません',
+    ]
+    statusEl.textContent = lines.join('\n')
+  }
 
   const showError = (message) => {
     errorEl.textContent = message || ''
@@ -123,10 +141,21 @@ export function mountCameraSettings(manager, options = {}) {
       button.className = 'kc-item'
       button.setAttribute('aria-pressed', String(device.deviceId === manager.deviceId))
       button.textContent = device.label || `カメラ ${i + 1}`
-      if (device.deviceId === manager.deviceId) {
-        const mark = document.createElement('small')
-        mark.textContent = 'いま使っています'
-        button.appendChild(mark)
+      const saved = manager.saved
+      // まだ開いていないときは「次に使う予定」を示す。何も印が付かないと
+      // 選択が消えたように見えてしまう
+      const mark =
+        device.deviceId === manager.deviceId
+          ? 'いま使っています'
+          : !manager.deviceId &&
+              saved &&
+              (device.deviceId === saved.deviceId || device.label === saved.label)
+            ? '次にこれで開きます'
+            : ''
+      if (mark) {
+        const small = document.createElement('small')
+        small.textContent = mark
+        button.appendChild(small)
       }
       button.addEventListener('click', async () => {
         showError('')
@@ -149,6 +178,7 @@ export function mountCameraSettings(manager, options = {}) {
 
   const unsubscribe = manager.subscribe(() => {
     if (backdrop.hidden) return
+    renderStatus()
     renderList()
     syncPreview()
     showError(manager.errorMessage)
@@ -165,6 +195,7 @@ export function mountCameraSettings(manager, options = {}) {
     } catch (e) {
       showError(manager.errorMessage || 'カメラの一覧を取得できませんでした。')
     }
+    renderStatus()
     renderList()
     syncPreview()
   }

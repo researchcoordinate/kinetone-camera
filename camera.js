@@ -261,6 +261,17 @@ export function createCameraManager(options = {}) {
     get state() {
       return state
     },
+    /**
+     * localStorage に保存されている選択。
+     * 「選んだのに使われていない」を現場で切り分けられるよう、画面に出せるように公開する。
+     */
+    get saved() {
+      return readSaved(storageKey)
+    },
+    /** どの localStorage キーを見ているか（別オリジンでの取り違えを切り分けるため）。 */
+    get storageKey() {
+      return storageKey
+    },
     get stream() {
       return stream
     },
