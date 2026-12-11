@@ -1,6 +1,6 @@
 {
   "name": "@kinetone/camera",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": false,
   "type": "module",
   "description": "カメラの選択・再接続と設定パネル（全アプリ共通・依存なし）",
