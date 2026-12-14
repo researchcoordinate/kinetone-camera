@@ -13,6 +13,8 @@
 
 const STYLE_ID = 'kinetone-camera-settings-style'
 
+// 字の大きさ：どの字も 20px より小さくしない（2026-12-12 本人「遠くから見にくい小さすぎる文字は
+// 絶対に出ないように」）。rem はページの根の大きさで変わるので、max(20px, …) で下限を固定する。
 const CSS = `
 .kc-gear{position:fixed;z-index:2147483000;width:44px;height:44px;border-radius:50%;
   display:inline-flex;align-items:center;justify-content:center;cursor:pointer;
@@ -36,23 +38,23 @@ const CSS = `
   padding:20px;box-shadow:0 18px 48px rgba(0,0,0,.45);
   font-family:"Hiragino Maru Gothic ProN","Hiragino Kaku Gothic ProN","Yu Gothic",YuGothic,Meiryo,sans-serif;
   display:flex;flex-direction:column;gap:14px;}
-.kc-title{margin:0;font-size:1.25rem;font-weight:800;}
-.kc-note{margin:0;font-size:.9rem;line-height:1.6;color:#b9c9dc;}
+.kc-title{margin:0;font-size:max(20px,1.5rem);font-weight:800;}
+.kc-note{margin:0;font-size:max(20px,1.25rem);line-height:1.6;color:#b9c9dc;}
 .kc-status{margin:0;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.06);
-  font-size:.85rem;line-height:1.6;color:#dbe6f2;white-space:pre-line;}
+  font-size:max(20px,1.25rem);line-height:1.6;color:#dbe6f2;white-space:pre-line;}
 .kc-preview{width:100%;aspect-ratio:16/9;background:#04060f;border-radius:12px;object-fit:cover;display:block;}
 .kc-list{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none;}
 .kc-item{display:block;width:100%;text-align:left;min-height:56px;padding:10px 14px;
   border-radius:12px;border:2px solid rgba(255,255,255,.22);background:rgba(255,255,255,.06);
-  color:#fff;font:inherit;font-size:1rem;font-weight:700;cursor:pointer;}
+  color:#fff;font:inherit;font-size:max(20px,1.35rem);font-weight:700;cursor:pointer;}
 .kc-item[aria-pressed="true"]{border-color:#35d6a4;background:rgba(53,214,164,.18);}
-.kc-item small{display:block;font-weight:400;font-size:.8em;color:#b9c9dc;margin-top:2px;}
-.kc-error{margin:0;padding:12px 14px;border-radius:12px;font-size:.9rem;line-height:1.6;
+.kc-item small{display:block;font-weight:400;font-size:max(20px,1.25rem);color:#b9c9dc;margin-top:2px;}
+.kc-error{margin:0;padding:12px 14px;border-radius:12px;font-size:max(20px,1.25rem);line-height:1.6;
   border:2px solid #ff6b6b;background:rgba(255,107,107,.12);}
 .kc-error[hidden]{display:none;}
 .kc-actions{display:flex;justify-content:flex-end;gap:10px;}
 .kc-close{min-height:52px;padding:0 24px;border-radius:999px;border:none;cursor:pointer;
-  background:#ffb020;color:#2a1a00;font:inherit;font-size:1.05rem;font-weight:800;}
+  background:#ffb020;color:#2a1a00;font:inherit;font-size:max(20px,1.35rem);font-weight:800;}
 `
 
 function ensureStyle() {
